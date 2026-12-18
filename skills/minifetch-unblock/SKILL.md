@@ -4,9 +4,8 @@ description: "Configure a site's robots.txt to allow (or block) the Minifetch cr
 ---
 # Minifetch Skill: Allow Minifetch Access via robots.txt
 
-This skill is for **site owners** and their AI assistants who want to explicitly allow Minifetch to fetch their pages.
-If `/preflight/url-check` returns `allowed: false` and the user doesn't control the site, use the rotating external proxy endpoints instead: see the "Proxy Routes (Paid)" section of https://minifetch.com/llms.txt. They don't check robots.txt and cost more.
-If the user controls the site, this skill shows how to allow Minifetch while keeping other bots blocked, so the cheaper native `/extract` endpoints work.
+This skill is for **site owners** and their AI assistants who want to explicitly allow Minifetch to fetch their pages, while keeping other bots blocked, so the native `/extract` endpoints work.
+Only a site's owner can change its robots.txt. If the user doesn't control the site, this skill doesn't apply.
 
 **Base URL:** https://minifetch.com
 
