@@ -146,9 +146,9 @@ curl "https://minifetch.com/api/v1/free/preflight/url-check?url=https://example.
 Or with the minifetch-api npm package (the `checkAndExtract*` methods run this automatically before each paid fetch).
 You can also call it as a standalone function:
 ```js
-const response = await client.preflightCheck("https://example.com/your-page");
+const response = await client.preflightUrlCheck("https://example.com/your-page");
 ```
-If the response includes `allowed: false`, the page is blocked by the site owner.
+If the response includes `allowed: false`, `data.message` says why. Usually the page is blocked by the site owner (robots.txt); `Invalid or non-existent domain` means the URL itself is wrong.
 If you own the site and want to allow Minifetch access, see the `minifetch-unblock` skill.
 
 Note on the `/free/` URL segment: preflight is genuinely zero-cost at this path.
@@ -196,7 +196,9 @@ Fields to read in `results[0].data` (written `data.` below), in the order url-me
 | `data.robots` | url-metadata: the page's `<meta name="robots">` content. The audit grades it as `data.metadata.robots` |
 | `data["og:url"]` | url-metadata only (the audit grades it as `data.social.openGraphUrlMatchesSelf`) |
 
-A failed fetch returns `success: false` with `error.message` and `data.url` (the post-redirect URL when known; otherwise the old URL). No `redirects` chain is returned on failure. See Error Codes below.
+A failed fetch returns `success: false` with `error.message` and `data.url` (the post-redirect URL where it failed; absent when nothing was fetched) and `data.requestUrl` (the old URL). No `redirects` chain is returned on failure. See Error Codes below.
+
+With `minifetch-api`, a failed fetch throws instead of returning this shape. The same values are on the error: `err.message` contains the server's `error.message`, `err.upstreamStatusCode` is `error.statusCode`, and `err.url` / `err.requestUrl` are `data.url` / `data.requestUrl`. With `checkAndRunSeoPageAudit()` / `checkAndExtractUrlMetadata()`, a robots.txt block throws `RobotsBlockedError` before the paid fetch, with the preflight's wording (ex: `URL is blocked by robots.txt`).
 
 ---
 
@@ -217,11 +219,13 @@ Applied per row, in the same order as the fields above.
 | `canonicalCount` | `low` rows: **pass** if `data.canonicalUrls` has 0 or 1 entries; **fail** if ≥2 (conflicting canonicals; Google may ignore them rather than guess). Same rule as the audit's `canonicalTagCount`. |
 | `staleSignals` | `low` rows: **warn** if `data.canonical` or `data["og:url"]` points at any old hostname in the map. (`high` rows get the audit's graded checks below.) |
 
-**Blocked rows:** `robots blocked` or `robots unreachable` means the row could not be verified, not that the redirect is wrong. Report it as **blocked**, not fail. If the blocked host is the user's own, point them to the `minifetch-unblock` skill. Don't retry via Minifetch `/proxy/` API endpoints.
+**Blocked rows:** `robots blocked` or `robots unreachable` (with `minifetch-api`: any `RobotsBlockedError`) means the row could not be verified, not that the redirect is wrong. Report it as **blocked**, not fail. If the blocked host is the user's own, point them to the `minifetch-unblock` skill. Don't retry via Minifetch `/proxy/` API endpoints.
 
 **Non-HTML rows:** Minifetch fetches HTML pages only, for now. A PDF or other non-HTML old URL returns `invalid url` (no charge): report it as **unverified**, not fail, and tell the user to check it by hand.
 
-**Removal rows** (`intended_url` is `404` or `410`): **pass** if the fetch fails with `error.statusCode` 404 or 410 and no redirect; **fail** if the old URL redirects or returns 200.
+**Dead-domain rows:** `dns lookup failed` (or, from the preflight, `Invalid or non-existent domain`) means the old domain no longer resolves: every old link and bookmark to it is dead, and no redirect can exist. Report it as **fail**, and tell the user to keep the old domain registered and pointing at the redirects.
+
+**Removal rows** (`intended_url` is `404` or `410`): **pass** if the fetch fails with `error.statusCode` (`err.upstreamStatusCode` with `minifetch-api`) 404 or 410 and no redirect; **fail** if the old URL redirects or returns 200.
 
 **High-equity rows** also report these audit findings, in audit response order, each with its own status:
 `data.performance.ttfb` (per-hop times in `data.redirects.chain[].ttfbMs`), `data.responseHeaders["x-robots-tag"]`, `data.metadata.canonicalMatchesSelf`, `data.metadata.canonicalTagCount`, `data.metadata.robots`, and `data.social.openGraphUrlMatchesSelf`. A canonical or `og:url` still pointing at the old domain is the classic migration miss. Full SEO audit thresholds: the `minifetch-technical-seo-page-audit` skill.
@@ -257,7 +261,7 @@ WARN  https://old-brand-c.com/pricing (permanent: 302 at hop 1)
 - 200 Success
 - 400 Bad Request — Missing or invalid target `url` param
 - 402 Payment Required — Payment Required
-- 429 Too Many Requests — Back off and retry, max 5–10 req/s
+- 429 Too Many Requests — `rate limited`: max 10 requests per second per IP. Wait the `Retry-After` seconds and retry.
 - 500 Internal Server Error
 - 502 Bad Gateway — Target URL 403 block or DNS error
 - 503 Service Unavailable — Target URL timeout or fetch error. Try again later.
@@ -298,9 +302,10 @@ A failed fetch returns this shape:
 - `fetch error` (503): target timed out or the fetch failed
 - `proxy provider error` (503): the external proxy provider failed (/proxy/ routes only)
 - `server error` (500): unclassified failure
+- `rate limited` (429): too many requests from your IP (limit: 10/second); wait the Retry-After seconds and retry
 - Marked (*): the target blocked Minifetch. On the /extract endpoints, retry via the /proxy/ routes.
 - `error.statusCode` is the TARGET's HTTP status when it answered (ex: 403), not Minifetch's. Absent otherwise (ex: `robots blocked`).
-- `data.url` is the post-redirect URL when known, else `null`.
+- `data.url` is the post-redirect URL where it failed, absent when nothing was fetched; `data.requestUrl` is the URL you asked for.
 - Error responses are never charged.
 
 

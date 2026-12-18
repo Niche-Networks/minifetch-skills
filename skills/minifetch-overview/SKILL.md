@@ -33,9 +33,9 @@ Search, scrape, extract & SEO audit web pages. Minifetch is a hosted toolkit for
 | `/api/v1/extract/url-links` | $0.002 | All links + links metadata |
 | `/api/v1/extract/url-preview` | $0.001 | Check how page unfurls when shared on social platforms, chat apps, and AI channels |
 | `/api/v1/extract/url-content` | $0.001 | Check how page converts to clean markdown without nav, ads, scripts |
-| `/api/v1/run/seo-page-audit` | $0.01 | Run SEO audit on a web page |
 | `/api/v1/proxy/extract/{endpoint}` | extract + $0.001 | Any `/extract` endpoint via external rotating proxy, for pages that block Minifetch. Does not check robots.txt |
 | `/api/v1/proxy/render/extract/{endpoint}` | extract + $0.002 | Same, plus JavaScript rendering |
+| `/api/v1/run/seo-page-audit` | $0.01 | Run SEO audit on a web page |
 
 All `/api/v1/` endpoints also accept `/api/v1/x402/` for USDC crypto wallet payments on Base or Solana.
 

@@ -126,9 +126,9 @@ curl "https://minifetch.com/api/v1/free/preflight/url-check?url=https://example.
 Or with the minifetch-api npm package (the `checkAndExtract*` methods run this automatically before each paid fetch).
 You can also call it as a standalone function:
 ```js
-const response = await client.preflightCheck("https://example.com/your-page");
+const response = await client.preflightUrlCheck("https://example.com/your-page");
 ```
-If the response includes `allowed: false`, the page is blocked by the site owner.
+If the response includes `allowed: false`, `data.message` says why. Usually the page is blocked by the site owner (robots.txt); `Invalid or non-existent domain` means the URL itself is wrong.
 If you own the site and want to allow Minifetch access, see the `minifetch-unblock` skill.
 
 Note on the `/free/` URL segment: preflight is genuinely zero-cost at this path.
@@ -225,7 +225,7 @@ Every audit response includes a `minifetchCache` object:
 - 200 Success
 - 400 Bad Request — Missing or invalid target `url` param
 - 402 Payment Required — Payment Required
-- 429 Too Many Requests — Back off and retry, max 5–10 req/s
+- 429 Too Many Requests — `rate limited`: max 10 requests per second per IP. Wait the `Retry-After` seconds and retry.
 - 500 Internal Server Error
 - 502 Bad Gateway — Target URL 403 block or DNS error
 - 503 Service Unavailable — Target URL timeout or fetch error. Try again later.
@@ -266,9 +266,10 @@ A failed fetch returns this shape:
 - `fetch error` (503): target timed out or the fetch failed
 - `proxy provider error` (503): the external proxy provider failed (/proxy/ routes only)
 - `server error` (500): unclassified failure
+- `rate limited` (429): too many requests from your IP (limit: 10/second); wait the Retry-After seconds and retry
 - Marked (*): the target blocked Minifetch. On the /extract endpoints, retry via the /proxy/ routes.
 - `error.statusCode` is the TARGET's HTTP status when it answered (ex: 403), not Minifetch's. Absent otherwise (ex: `robots blocked`).
-- `data.url` is the post-redirect URL when known, else `null`.
+- `data.url` is the post-redirect URL where it failed, absent when nothing was fetched; `data.requestUrl` is the URL you asked for.
 - Error responses are never charged.
 
 

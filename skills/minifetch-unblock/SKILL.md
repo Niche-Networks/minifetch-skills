@@ -107,16 +107,20 @@ curl "https://minifetch.com/api/v1/free/preflight/url-check?url=https://example.
 
 Or using [minifetch-api](https://www.npmjs.com/package/minifetch-api):
 ```js
-await client.preflightCheck("https://example.com/your-page", { "fresh": true });
+await client.preflightUrlCheck("https://example.com/your-page", { "fresh": true });
 ```
 
 A successful response will show:
 ```json
 {
   "success": true,
+  "queryParameters": {
+    "fresh": true
+  },
   "results": [
     {
       "data": {
+        "requestUrl": "https://example.com/your-page",
         "url": "https://example.com/your-page",
         "allowed": true,
         "crawlDelay": 0.5,
